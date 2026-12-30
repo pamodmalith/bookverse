@@ -21,10 +21,20 @@
         <session-timeout>30</session-timeout>
     </session-config>
 
-    <!-- Default entry page; test.jsp is a temporary fallback until Step 4 adds index.jsp -->
+    <!-- Default entry page forwarding into the FrontController -->
     <welcome-file-list>
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
+
+    <!-- Friendly error page for HTTP 404 and 500 responses (no raw stack traces) -->
+    <error-page>
+        <error-code>404</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
 
     <!-- Block Java scriptlets in JSPs so views use only EL, JSTL, actions, and custom tags -->
     <jsp-config>
