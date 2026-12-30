@@ -5,4 +5,33 @@
                              https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
          version="6.0">
     <display-name>BookVerse</display-name>
+
+    <!-- App-wide settings read via initParam in EL and ServletContext in Java -->
+    <context-param>
+        <param-name>libraryName</param-name>
+        <param-value>BookVerse Library</param-value>
+    </context-param>
+    <context-param>
+        <param-name>libraryTagline</param-name>
+        <param-value>Campus Digital Library Portal</param-value>
+    </context-param>
+
+    <!-- Expire idle user sessions after 30 minutes -->
+    <session-config>
+        <session-timeout>30</session-timeout>
+    </session-config>
+
+    <!-- Default entry page; test.jsp is a temporary fallback until Step 4 adds index.jsp -->
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+
+    <!-- Block Java scriptlets in JSPs so views use only EL, JSTL, actions, and custom tags -->
+    <jsp-config>
+        <jsp-property-group>
+            <url-pattern>*.jsp</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+            <scripting-invalid>true</scripting-invalid>
+        </jsp-property-group>
+    </jsp-config>
 </web-app>
