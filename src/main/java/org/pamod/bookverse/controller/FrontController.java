@@ -72,6 +72,14 @@ public class FrontController extends HttpServlet {
                 showHome(req, resp);
                 break;
 
+            case "/catalogue":
+                showCatalogue(req, resp);
+                break;
+
+            case "/book":
+                showBookDetails(req, resp);
+                break;
+
             default:
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Route not found: /app" + path);
                 break;
@@ -249,6 +257,54 @@ public class FrontController extends HttpServlet {
         req.setAttribute("recentAnnouncements", allAnnouncements.subList(0, previewSize));
 
         forward(req, resp, "/WEB-INF/views/home.jsp");
+    }
+
+    private void showCatalogue(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        LibraryService service = getLibraryService();
+        String query = trimOrEmpty(req.getParameter("q"));
+        String[] selectedCategories = req.getParameterValues("category");
+
+        List<String> allCategories = service.getAllCategories();
+        List<Book> matchingBooks = service.searchBooks(query, selectedCategories);
+
+        // Map of checked categories lets EL keep checkboxes selected using the [] operator
+        Map<String, Boolean> selectedCategoryMap = new LinkedHashMap<>();
+        if (selectedCategories != null) {
+            for (String category : selectedCategories) {
+                selectedCategoryMap.put(category, Boolean.TRUE);
+            }
+        }
+
+        req.setAttribute("books", matchingBooks);
+        req.setAttribute("categories", allCategories);
+        req.setAttribute("selectedCategoryMap", selectedCategoryMap);
+        req.setAttribute("searchQuery", query);
+        req.setAttribute("resultCount", matchingBooks.size());
+        req.setAttribute("totalCount", service.getTotalBookCount());
+
+        forward(req, resp, "/WEB-INF/views/catalogue.jsp");
+    }
+
+    private void showBookDetails(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        String idParam = req.getParameter("id");
+        int bookId;
+        try {
+            bookId = Integer.parseInt(idParam);
+        } catch (NumberFormatException e) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Invalid book ID.");
+            return;
+        }
+
+        Book book = getLibraryService().getBookById(bookId);
+        if (book == null) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Book not found for ID: " + bookId);
+            return;
+        }
+
+        req.setAttribute("book", book);
+        forward(req, resp, "/WEB-INF/views/bookDetails.jsp");
     }
 
     private void saveOrClearRememberCookie(HttpServletRequest req, HttpServletResponse resp,

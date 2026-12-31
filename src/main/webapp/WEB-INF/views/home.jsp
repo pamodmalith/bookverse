@@ -134,8 +134,10 @@
             <div class="col-md-6 col-lg-3">
                 <ui:bookCard book="${book}">
                     <jsp:attribute name="actions">
-                        <a href="<c:url value='/app/catalogue' />"
-                           class="btn btn-sm btn-outline-secondary">Browse</a>
+                        <c:url var="detailsUrl" value="/app/book">
+                            <c:param name="id" value="${book.id}" />
+                        </c:url>
+                        <a href="${detailsUrl}" class="btn btn-sm btn-outline-primary">Details</a>
                     </jsp:attribute>
                 </ui:bookCard>
             </div>
