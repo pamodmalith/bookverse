@@ -80,6 +80,14 @@ public class FrontController extends HttpServlet {
                 showBookDetails(req, resp);
                 break;
 
+            case "/reservations":
+                showReservations(req, resp);
+                break;
+
+            case "/history":
+                showHistory(req, resp);
+                break;
+
             default:
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Route not found: /app" + path);
                 break;
@@ -102,6 +110,14 @@ public class FrontController extends HttpServlet {
 
             case "/logout":
                 handleLogout(req, resp);
+                break;
+
+            case "/reservations/create":
+                handleReserveBook(req, resp);
+                break;
+
+            case "/reservations/cancel":
+                handleCancelReservation(req, resp);
                 break;
 
             default:
@@ -303,8 +319,80 @@ public class FrontController extends HttpServlet {
             return;
         }
 
+        Member currentUser = getCurrentUser(req);
+        boolean alreadyHeld = false;
+        if (currentUser != null) {
+            for (Reservation active : getLibraryService().getActiveReservationsByMember(currentUser.getId())) {
+                if (active.getBookId() == bookId) {
+                    alreadyHeld = true;
+                    break;
+                }
+            }
+        }
+
         req.setAttribute("book", book);
+        req.setAttribute("alreadyHeld", alreadyHeld);
         forward(req, resp, "/WEB-INF/views/bookDetails.jsp");
+    }
+
+    private void showReservations(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        Member currentUser = getCurrentUser(req);
+        // Only return records belonging to the signed-in member
+        List<Reservation> activeRecords = getLibraryService().getActiveReservationsByMember(currentUser.getId());
+        req.setAttribute("activeRecords", activeRecords);
+        forward(req, resp, "/WEB-INF/views/reservations.jsp");
+    }
+
+    private void showHistory(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        Member currentUser = getCurrentUser(req);
+        List<Reservation> historyRecords = getLibraryService().getHistoryByMember(currentUser.getId());
+        req.setAttribute("historyRecords", historyRecords);
+        forward(req, resp, "/WEB-INF/views/history.jsp");
+    }
+
+    private void handleReserveBook(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        Integer bookId = parseId(req.getParameter("bookId"));
+        if (bookId == null) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Invalid book ID.");
+            return;
+        }
+
+        Member currentUser = getCurrentUser(req);
+        boolean reserved = getLibraryService().reserveBook(currentUser.getId(), bookId);
+        if (reserved) {
+            resp.sendRedirect(req.getContextPath() + "/app/reservations?reserved=1");
+        } else {
+            resp.sendRedirect(req.getContextPath() + "/app/book?id=" + bookId + "&reserveError=1");
+        }
+    }
+
+    private void handleCancelReservation(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        Integer reservationId = parseId(req.getParameter("reservationId"));
+        if (reservationId == null) {
+            resp.sendRedirect(req.getContextPath() + "/app/reservations?cancelError=1");
+            return;
+        }
+
+        Member currentUser = getCurrentUser(req);
+        // Service verifies both ownership (memberId) and RESERVED status before cancelling
+        boolean cancelled = getLibraryService().cancelReservation(reservationId, currentUser.getId());
+        if (cancelled) {
+            resp.sendRedirect(req.getContextPath() + "/app/reservations?cancelled=1");
+        } else {
+            resp.sendRedirect(req.getContextPath() + "/app/reservations?cancelError=1");
+        }
+    }
+
+    private Integer parseId(String raw) {
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private void saveOrClearRememberCookie(HttpServletRequest req, HttpServletResponse resp,

@@ -60,21 +60,48 @@
             <dd class="col-sm-9">#<c:out value="${requestScope.book.id}" /></dd>
         </dl>
 
+        <c:if test="${param.reserveError == '1'}">
+            <div class="alert alert-danger py-2 small mb-3" role="alert">
+                Could not reserve this book. It may have no available copies or you may already hold it.
+            </div>
+        </c:if>
+
         <c:choose>
+            <c:when test="${requestScope.alreadyHeld}">
+                <div class="alert alert-info py-2 small mb-4" role="alert">
+                    You already have an active reservation or loan for this book.
+                </div>
+            </c:when>
             <c:when test="${requestScope.book.availableCopies > 0}">
                 <div class="alert alert-success py-2 small mb-4" role="alert">
-                    This book is currently available in the library.
-                    Reservation controls will be added in Step 9.
+                    This book is currently available. Reserve a copy for 7 days.
                 </div>
             </c:when>
             <c:otherwise>
                 <div class="alert alert-warning py-2 small mb-4" role="alert">
-                    All copies are currently reserved or borrowed. Please check back later.
+                    All copies are currently reserved or borrowed. You cannot reserve this book right now.
                 </div>
             </c:otherwise>
         </c:choose>
 
         <div class="d-flex flex-wrap gap-2">
+            <c:choose>
+                <c:when test="${requestScope.alreadyHeld}">
+                    <a href="<c:url value='/app/reservations' />" class="btn btn-primary">
+                        View My Reservations
+                    </a>
+                </c:when>
+                <c:when test="${requestScope.book.availableCopies > 0}">
+                    <form action="<c:url value='/app/reservations/create' />" method="post" class="d-inline">
+                        <input type="hidden" name="bookId" value="${requestScope.book.id}">
+                        <button type="submit" class="btn btn-primary">Reserve This Book</button>
+                    </form>
+                </c:when>
+                <c:otherwise>
+                    <button type="button" class="btn btn-secondary" disabled>Currently Unavailable</button>
+                </c:otherwise>
+            </c:choose>
+
             <a href="<c:url value='/app/catalogue' />" class="btn btn-outline-secondary">
                 Back to Catalogue
             </a>
