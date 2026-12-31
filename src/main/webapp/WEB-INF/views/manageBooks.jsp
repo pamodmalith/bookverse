@@ -37,6 +37,12 @@
     </div>
 </c:if>
 
+<c:if test="${param.removeError == 'active'}">
+    <div class="alert alert-warning py-2 small" role="alert">
+        Cannot remove this book because it currently has an active RESERVED or BORROWED record.
+    </div>
+</c:if>
+
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white fw-semibold">Add a New Book</div>
     <div class="card-body">

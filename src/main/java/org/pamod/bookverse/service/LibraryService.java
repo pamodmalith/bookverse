@@ -88,7 +88,21 @@ public class LibraryService {
         dataStore.getBooks().add(book);
     }
 
+    public synchronized boolean hasActiveReservations(int bookId) {
+        for (Reservation r : dataStore.getReservations()) {
+            if (r.getBookId() == bookId
+                    && ("RESERVED".equals(r.getStatus()) || "BORROWED".equals(r.getStatus()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized boolean removeBook(int bookId) {
+        // Keep books that still have active reservations or loans
+        if (hasActiveReservations(bookId)) {
+            return false;
+        }
         return dataStore.getBooks().removeIf(book -> book.getId() == bookId);
     }
 

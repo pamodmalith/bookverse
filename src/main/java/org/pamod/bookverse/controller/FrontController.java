@@ -30,7 +30,7 @@ public class FrontController extends HttpServlet {
     public static final String REMEMBER_COOKIE = "bookverseRememberUser";
     private static final int REMEMBER_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
     private static final Pattern FULL_NAME_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z .'-]{1,60}$");
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$");
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,20}$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[0-9+() -]{7,20}$");
 
@@ -546,7 +546,13 @@ public class FrontController extends HttpServlet {
             return;
         }
 
-        boolean removed = getLibraryService().removeBook(bookId);
+        LibraryService service = getLibraryService();
+        if (service.hasActiveReservations(bookId)) {
+            resp.sendRedirect(req.getContextPath() + "/app/manage-books?removeError=active");
+            return;
+        }
+
+        boolean removed = service.removeBook(bookId);
         if (removed) {
             resp.sendRedirect(req.getContextPath() + "/app/manage-books?removed=1");
         } else {
