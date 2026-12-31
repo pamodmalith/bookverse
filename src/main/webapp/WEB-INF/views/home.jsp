@@ -1,5 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
+<%@ taglib uri="https://bookverse.pamod.org/tags" prefix="bv" %>
+<%@ taglib tagdir="/WEB-INF/tags" prefix="ui" %>
 
 <jsp:include page="/WEB-INF/views/header.jsp">
     <jsp:param name="pageTitle" value="Home" />
@@ -23,9 +25,9 @@
                 </c:choose>
             </p>
         </div>
-        <span class="badge bg-info text-dark fs-6 align-self-start align-self-md-center">
-            <c:out value="${sessionScope.currentUser.role}" />
-        </span>
+        <div class="align-self-start align-self-md-center fs-6">
+            <bv:statusBadge status="${sessionScope.currentUser.role}" />
+        </div>
     </div>
 </div>
 
@@ -101,14 +103,7 @@
                             <div class="${not loop.last ? 'pb-3 mb-3 border-bottom' : ''}">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <strong><c:out value="${notice.title}" /></strong>
-                                    <c:choose>
-                                        <c:when test="${notice.priority == 'IMPORTANT'}">
-                                            <span class="badge bg-danger">IMPORTANT</span>
-                                        </c:when>
-                                        <c:otherwise>
-                                            <span class="badge bg-secondary">NORMAL</span>
-                                        </c:otherwise>
-                                    </c:choose>
+                                    <bv:statusBadge status="${notice.priority}" />
                                 </div>
                                 <p class="small text-muted mb-1"><c:out value="${notice.message}" /></p>
                                 <div class="small text-secondary">
@@ -125,5 +120,27 @@
         </div>
     </div>
 </div>
+
+<section class="mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 mb-0">Featured Books</h2>
+        <a href="<c:url value='/app/catalogue' />" class="btn btn-sm btn-outline-primary">
+            View Full Catalogue
+        </a>
+    </div>
+
+    <div class="row g-3">
+        <c:forEach var="book" items="${requestScope.featuredBooks}">
+            <div class="col-md-6 col-lg-3">
+                <ui:bookCard book="${book}">
+                    <jsp:attribute name="actions">
+                        <a href="<c:url value='/app/catalogue' />"
+                           class="btn btn-sm btn-outline-secondary">Browse</a>
+                    </jsp:attribute>
+                </ui:bookCard>
+            </div>
+        </c:forEach>
+    </div>
+</section>
 
 <jsp:include page="/WEB-INF/views/footer.jsp" />

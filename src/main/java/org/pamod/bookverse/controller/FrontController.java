@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import org.pamod.bookverse.listener.AppStartupListener;
 import org.pamod.bookverse.model.Announcement;
+import org.pamod.bookverse.model.Book;
 import org.pamod.bookverse.model.Member;
 import org.pamod.bookverse.model.Reservation;
 import org.pamod.bookverse.service.LibraryService;
@@ -234,14 +235,17 @@ public class FrontController extends HttpServlet {
         LibraryService service = getLibraryService();
         Member currentUser = getCurrentUser(req);
 
+        List<Book> allBooks = service.getAllBooks();
+        int featuredSize = Math.min(4, allBooks.size());
         List<Announcement> allAnnouncements = service.getAllAnnouncements();
         int previewSize = Math.min(3, allAnnouncements.size());
         List<Reservation> myActive = service.getActiveReservationsByMember(currentUser.getId());
 
-        req.setAttribute("totalBooks", service.getTotalBookCount());
+        req.setAttribute("totalBooks", allBooks.size());
         req.setAttribute("availableBooks", service.getAvailableBookCount());
         req.setAttribute("myActiveCount", myActive.size());
         req.setAttribute("announcementCount", allAnnouncements.size());
+        req.setAttribute("featuredBooks", allBooks.subList(0, featuredSize));
         req.setAttribute("recentAnnouncements", allAnnouncements.subList(0, previewSize));
 
         forward(req, resp, "/WEB-INF/views/home.jsp");
