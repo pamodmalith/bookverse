@@ -8,7 +8,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 import org.pamod.bookverse.listener.AppStartupListener;
 import org.pamod.bookverse.model.Announcement;
 import org.pamod.bookverse.model.Member;
@@ -25,6 +28,10 @@ public class FrontController extends HttpServlet {
     public static final String USER_ATTR = "currentUser";
     public static final String REMEMBER_COOKIE = "bookverseRememberUser";
     private static final int REMEMBER_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+    private static final Pattern FULL_NAME_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z .'-]{1,60}$");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,20}$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^[0-9+() -]{7,20}$");
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -46,6 +53,14 @@ public class FrontController extends HttpServlet {
                     return;
                 }
                 forward(req, resp, "/WEB-INF/views/login.jsp");
+                break;
+
+            case "/register":
+                if (getCurrentUser(req) != null) {
+                    resp.sendRedirect(req.getContextPath() + "/app/home");
+                    return;
+                }
+                forward(req, resp, "/WEB-INF/views/register.jsp");
                 break;
 
             case "/logout":
@@ -70,6 +85,10 @@ public class FrontController extends HttpServlet {
         switch (path) {
             case "/login":
                 handleLogin(req, resp);
+                break;
+
+            case "/register":
+                handleRegister(req, resp);
                 break;
 
             case "/logout":
@@ -125,6 +144,89 @@ public class FrontController extends HttpServlet {
             session.invalidate();
         }
         resp.sendRedirect(req.getContextPath() + "/app/login?loggedOut=1");
+    }
+
+    private void handleRegister(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        String fullName = trimOrEmpty(req.getParameter("fullName"));
+        String email = trimOrEmpty(req.getParameter("email"));
+        String username = trimOrEmpty(req.getParameter("username"));
+        String phone = trimOrEmpty(req.getParameter("phone"));
+        String password = (req.getParameter("password") == null) ? "" : req.getParameter("password");
+        String confirmPassword = (req.getParameter("confirmPassword") == null)
+                ? "" : req.getParameter("confirmPassword");
+
+        LibraryService service = getLibraryService();
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+
+        if (fullName.isEmpty()) {
+            fieldErrors.put("fullName", "Full name is required.");
+        } else if (!FULL_NAME_PATTERN.matcher(fullName).matches()) {
+            fieldErrors.put("fullName", "Enter a valid name using letters, spaces, dots, hyphens, or apostrophes.");
+        }
+
+        if (email.isEmpty()) {
+            fieldErrors.put("email", "Email address is required.");
+        } else if (!EMAIL_PATTERN.matcher(email).matches()) {
+            fieldErrors.put("email", "Enter a valid email address (for example, name@example.com).");
+        }
+
+        if (username.isEmpty()) {
+            fieldErrors.put("username", "Username is required.");
+        } else if (!USERNAME_PATTERN.matcher(username).matches()) {
+            fieldErrors.put("username", "Use 3 to 20 letters, numbers, or underscores.");
+        } else if (service.isUsernameTaken(username)) {
+            fieldErrors.put("username", "That username is already taken. Please choose another.");
+        }
+
+        if (phone.isEmpty()) {
+            fieldErrors.put("phone", "Phone number is required.");
+        } else if (!PHONE_PATTERN.matcher(phone).matches()) {
+            fieldErrors.put("phone", "Enter a valid phone number (7 to 20 digits/symbols).");
+        }
+
+        if (password.length() < 6) {
+            fieldErrors.put("password", "Password must be at least 6 characters long.");
+        }
+
+        if (confirmPassword.isEmpty()) {
+            fieldErrors.put("confirmPassword", "Please confirm your password.");
+        } else if (!password.equals(confirmPassword)) {
+            fieldErrors.put("confirmPassword", "Passwords do not match.");
+        }
+
+        if (!fieldErrors.isEmpty()) {
+            // Keep non-sensitive typed values so the user does not have to re-type the form
+            Map<String, String> formValues = new LinkedHashMap<>();
+            formValues.put("fullName", fullName);
+            formValues.put("email", email);
+            formValues.put("username", username);
+            formValues.put("phone", phone);
+
+            req.setAttribute("fieldErrors", fieldErrors);
+            req.setAttribute("formValues", formValues);
+            forward(req, resp, "/WEB-INF/views/register.jsp");
+            return;
+        }
+
+        // Explicitly construct and save the Member so role/id cannot be tampered with via request params
+        Member member = new Member();
+        member.setFullName(fullName);
+        member.setEmail(email);
+        member.setUsername(username);
+        member.setPhone(phone);
+        member.setPassword(password);
+        service.registerMember(member);
+
+        req.setAttribute("registeredId", member.getId());
+        req.setAttribute("registeredDate", member.getJoinedDate());
+
+        // Forward (not redirect) so registerConfirm.jsp can populate its bean with jsp:setProperty property="*"
+        forward(req, resp, "/WEB-INF/views/registerConfirm.jsp");
+    }
+
+    private String trimOrEmpty(String value) {
+        return (value == null) ? "" : value.trim();
     }
 
     private void showHome(HttpServletRequest req, HttpServletResponse resp)
