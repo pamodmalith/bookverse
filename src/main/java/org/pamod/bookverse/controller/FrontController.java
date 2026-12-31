@@ -88,6 +88,18 @@ public class FrontController extends HttpServlet {
                 showHistory(req, resp);
                 break;
 
+            case "/announcements":
+                showAnnouncements(req, resp);
+                break;
+
+            case "/manage-books":
+                showManageBooks(req, resp);
+                break;
+
+            case "/request-info":
+                showRequestInfo(req, resp);
+                break;
+
             default:
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Route not found: /app" + path);
                 break;
@@ -118,6 +130,18 @@ public class FrontController extends HttpServlet {
 
             case "/reservations/cancel":
                 handleCancelReservation(req, resp);
+                break;
+
+            case "/announcements/add":
+                handleAddAnnouncement(req, resp);
+                break;
+
+            case "/manage-books/add":
+                handleAddBook(req, resp);
+                break;
+
+            case "/manage-books/remove":
+                handleRemoveBook(req, resp);
                 break;
 
             default:
@@ -385,6 +409,158 @@ public class FrontController extends HttpServlet {
         } else {
             resp.sendRedirect(req.getContextPath() + "/app/reservations?cancelError=1");
         }
+    }
+
+    private void showAnnouncements(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        req.setAttribute("announcements", getLibraryService().getAllAnnouncements());
+        forward(req, resp, "/WEB-INF/views/announcements.jsp");
+    }
+
+    private void handleAddAnnouncement(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        String title = trimOrEmpty(req.getParameter("title"));
+        String message = trimOrEmpty(req.getParameter("message"));
+        String priority = trimOrEmpty(req.getParameter("priority")).toUpperCase();
+        if (!"IMPORTANT".equals(priority)) {
+            priority = "NORMAL";
+        }
+
+        Map<String, String> noticeErrors = new LinkedHashMap<>();
+        if (title.length() < 3 || title.length() > 100) {
+            noticeErrors.put("title", "Title must be between 3 and 100 characters.");
+        }
+        if (message.length() < 5 || message.length() > 500) {
+            noticeErrors.put("message", "Message must be between 5 and 500 characters.");
+        }
+
+        LibraryService service = getLibraryService();
+        if (!noticeErrors.isEmpty()) {
+            Map<String, String> noticeValues = new LinkedHashMap<>();
+            noticeValues.put("title", title);
+            noticeValues.put("message", message);
+            noticeValues.put("priority", priority);
+
+            req.setAttribute("noticeErrors", noticeErrors);
+            req.setAttribute("noticeValues", noticeValues);
+            req.setAttribute("announcements", service.getAllAnnouncements());
+            forward(req, resp, "/WEB-INF/views/announcements.jsp");
+            return;
+        }
+
+        Member currentUser = getCurrentUser(req);
+        Announcement announcement = new Announcement();
+        announcement.setTitle(title);
+        announcement.setMessage(message);
+        announcement.setPriority(priority);
+        announcement.setPostedBy(currentUser.getFullName());
+        service.addAnnouncement(announcement);
+
+        resp.sendRedirect(req.getContextPath() + "/app/announcements?added=1");
+    }
+
+    private void showManageBooks(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        LibraryService service = getLibraryService();
+        req.setAttribute("books", service.getAllBooks());
+        req.setAttribute("categories", service.getAllCategories());
+        forward(req, resp, "/WEB-INF/views/manageBooks.jsp");
+    }
+
+    private void handleAddBook(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        String title = trimOrEmpty(req.getParameter("title"));
+        String author = trimOrEmpty(req.getParameter("author"));
+        String category = trimOrEmpty(req.getParameter("category"));
+        String isbn = trimOrEmpty(req.getParameter("isbn"));
+        String yearRaw = trimOrEmpty(req.getParameter("publicationYear"));
+        String copiesRaw = trimOrEmpty(req.getParameter("totalCopies"));
+        String description = trimOrEmpty(req.getParameter("description"));
+
+        Map<String, String> bookErrors = new LinkedHashMap<>();
+        if (title.isEmpty()) {
+            bookErrors.put("title", "Title is required.");
+        }
+        if (author.isEmpty()) {
+            bookErrors.put("author", "Author is required.");
+        }
+        if (category.isEmpty()) {
+            bookErrors.put("category", "Category is required.");
+        }
+        if (isbn.isEmpty()) {
+            bookErrors.put("isbn", "ISBN is required.");
+        }
+
+        Integer year = parseId(yearRaw);
+        if (year == null || year < 1450 || year > 2100) {
+            bookErrors.put("publicationYear", "Enter a valid year between 1450 and 2100.");
+        }
+
+        Integer copies = parseId(copiesRaw);
+        if (copies == null || copies < 1 || copies > 100) {
+            bookErrors.put("totalCopies", "Enter a valid copy count between 1 and 100.");
+        }
+
+        if (description.isEmpty()) {
+            bookErrors.put("description", "A short description is required.");
+        }
+
+        LibraryService service = getLibraryService();
+        if (!bookErrors.isEmpty()) {
+            Map<String, String> bookValues = new LinkedHashMap<>();
+            bookValues.put("title", title);
+            bookValues.put("author", author);
+            bookValues.put("category", category);
+            bookValues.put("isbn", isbn);
+            bookValues.put("publicationYear", yearRaw);
+            bookValues.put("totalCopies", copiesRaw);
+            bookValues.put("description", description);
+
+            req.setAttribute("bookErrors", bookErrors);
+            req.setAttribute("bookValues", bookValues);
+            req.setAttribute("books", service.getAllBooks());
+            req.setAttribute("categories", service.getAllCategories());
+            forward(req, resp, "/WEB-INF/views/manageBooks.jsp");
+            return;
+        }
+
+        Book book = new Book();
+        book.setTitle(title);
+        book.setAuthor(author);
+        book.setCategory(category);
+        book.setIsbn(isbn);
+        book.setPublicationYear(year);
+        book.setTotalCopies(copies);
+        book.setAvailableCopies(copies);
+        book.setDescription(description);
+        service.addBook(book);
+
+        resp.sendRedirect(req.getContextPath() + "/app/manage-books?added=1");
+    }
+
+    private void handleRemoveBook(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        Integer bookId = parseId(req.getParameter("bookId"));
+        if (bookId == null) {
+            resp.sendRedirect(req.getContextPath() + "/app/manage-books?removeError=1");
+            return;
+        }
+
+        boolean removed = getLibraryService().removeBook(bookId);
+        if (removed) {
+            resp.sendRedirect(req.getContextPath() + "/app/manage-books?removed=1");
+        } else {
+            resp.sendRedirect(req.getContextPath() + "/app/manage-books?removeError=1");
+        }
+    }
+
+    private void showRequestInfo(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        LibraryService service = getLibraryService();
+        req.setAttribute("requestAuditNote", "Loaded by FrontController.showRequestInfo()");
+        req.setAttribute("bookCount", service.getTotalBookCount());
+        req.setAttribute("memberCount", service.getMemberCount());
+        forward(req, resp, "/WEB-INF/views/requestInfo.jsp");
     }
 
     private Integer parseId(String raw) {
