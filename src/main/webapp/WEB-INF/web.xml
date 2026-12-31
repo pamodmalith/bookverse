@@ -26,7 +26,11 @@
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
 
-    <!-- Friendly error page for HTTP 404 and 500 responses (no raw stack traces) -->
+    <!-- Friendly error page for HTTP 403, 404, and 500 responses (no raw stack traces) -->
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
     <error-page>
         <error-code>404</error-code>
         <location>/WEB-INF/views/error.jsp</location>
